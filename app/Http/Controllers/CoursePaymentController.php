@@ -188,7 +188,6 @@ class CoursePaymentController extends Controller
                 'course_price_npr' => $course->price,
                 'amount_sent_paisa' => $amount,
             ]);
-
             return redirect()->away($paymentUrl);
         } catch (Exception $e) {
             Log::error('Khalti payment initiation exception', [
