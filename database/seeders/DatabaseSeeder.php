@@ -35,13 +35,13 @@ class DatabaseSeeder extends Seeder
         $admin->syncRoles(['admin']);
 
         $teacher1 = User::updateOrCreate(['email' => 'teacher@learnhub.com'], [
-            'name' => 'Dr.Karan Thapa', 'password' => Hash::make('password'), 'points' => 500,
+            'name' => 'Karan Thapa', 'password' => Hash::make('password'), 'points' => 500,
             'bio' => 'Senior Computer Science Professor with 10 years of experience.', 'phone' => '9800000001',
         ]);
         $teacher1->syncRoles(['teacher']);
 
         $teacher2 = User::updateOrCreate(['email' => 'teacher2@learnhub.com'], [
-            'name' => 'Prof.Muansu Regmi ', 'password' => Hash::make('password'), 'points' => 350,
+            'name' => 'Muansu Regmi ', 'password' => Hash::make('password'), 'points' => 350,
             'bio' => 'Web Development expert and full-stack developer.', 'phone' => '9800000002',
         ]);
         $teacher2->syncRoles(['teacher']);

@@ -3,7 +3,7 @@
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
     <div class="mb-6 text-center">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Welcome back</h1>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Learnhub Welcome Back!</h1>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Sign in to your LearnHub account</p>
     </div>
 
