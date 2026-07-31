@@ -78,25 +78,31 @@ class StudentController extends Controller
         $courses = $query->withCount('enrollments', 'lessons')->latest()->paginate(12);
         $enrolledIds = $user->enrollments()->pluck('course_id')->toArray();
         $categories = Course::where('is_published', true)->distinct()->pluck('category');
+        $completedCourseIds = Enrollment::where('user_id', $user->id)
+            ->where(function ($query) {
+                $query->where('progress_percent', '>=', 100)->orWhereNotNull('completed_at');
+            })
+            ->pluck('course_id')
+            ->toArray();
 
         $courseAccess = [];
         foreach ($courses as $course) {
             $courseAccess[$course->id] = $this->learningPathService->canAccessCourse($user, $course);
         }
 
-        return view('student.courses', compact('courses', 'enrolledIds', 'categories', 'courseAccess'));
+        return view('student.courses', compact('courses', 'enrolledIds', 'categories', 'courseAccess', 'completedCourseIds'));
     }
 
     public function enroll(Course $course)
     {
         $user = Auth::user();
 
-        if ($course->requiresPayment()) {
-            return redirect()->route('student.course.payment.initiate', $course);
+        if (! $this->learningPathService->canAccessCourse($user, $course)) {
+            return redirect()->back()->with('error', $this->learningPathService->getAccessErrorMessage($user, $course));
         }
 
-        if (! $this->learningPathService->canAccessCourse($user, $course)) {
-            return redirect()->back()->with('error', 'Complete the prerequisite courses to unlock this level.');
+        if ($course->requiresPayment()) {
+            return redirect()->route('student.course.payment.initiate', $course);
         }
 
         Enrollment::firstOrCreate(['user_id' => $user->id, 'course_id' => $course->id], ['progress_percent' => 0]);
@@ -108,6 +114,11 @@ class StudentController extends Controller
     {
         $user = Auth::user();
         $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
+
+        if (! $this->learningPathService->canAccessCourse($user, $course)) {
+            return redirect()->route('student.courses')
+                ->with('error', $this->learningPathService->getAccessErrorMessage($user, $course));
+        }
 
         if ($course->requiresPayment()) {
             $paid = CoursePayment::where('user_id', $user->id)

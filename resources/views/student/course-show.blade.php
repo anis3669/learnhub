@@ -49,6 +49,12 @@
                     <p class="text-gray-600 mt-1">By {{ $course->teacher->name }}</p>
                 </div>
             </div>
+            @if(!($canAccessCourse ?? true))
+            <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+                <div class="font-semibold">🔒 Locked</div>
+                <div class="text-sm mt-1">{{ $accessMessage }}</div>
+            </div>
+            @endif
             <p class="text-gray-700 mb-4">{{ $course->description }}</p>
             <!-- Progress -->
             <div class="bg-gray-50 rounded-xl p-4">
@@ -69,6 +75,7 @@
             <div class="space-y-2">
                 @foreach($lessons as $i => $lesson)
                 @php $completed = optional($lesson->progress->first())->is_completed; @endphp
+                @if(($canAccessCourse ?? true))
                 <a href="{{ route('student.lesson', [$course, $lesson]) }}" class="flex items-center space-x-4 p-4 rounded-xl border {{ $completed ? 'border-green-200 bg-green-50' : 'border-gray-100 hover:border-indigo-200 hover:bg-indigo-50' }} transition group">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold flex-shrink-0 {{ $completed ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-600 group-hover:bg-indigo-500 group-hover:text-white' }}">
                         {{ $completed ? '✓' : $i+1 }}
@@ -81,11 +88,21 @@
                     </div>
                     <div class="text-xs text-gray-500 flex-shrink-0">{{ $lesson->duration_minutes }}min</div>
                 </a>
+                @else
+                <div class="flex items-center space-x-4 p-4 rounded-xl border border-gray-100 bg-gray-50 opacity-70">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold flex-shrink-0 bg-gray-200 text-gray-500">
+                        {{ $i+1 }}
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-medium text-gray-500">{{ $lesson->title }}</div>
+                        <div class="text-xs text-gray-400 mt-0.5">Locked until the prerequisite is completed</div>
+                    </div>
+                </div>
+                @endif
                 @endforeach
             </div>
         </div>
 
-        <!-- Quizzes -->
         @if($quizzes->count())
         <div class="card p-6">
             <h3 class="font-semibold text-gray-900 mb-4">🧠 Course Quizzes</h3>
@@ -101,9 +118,13 @@
                     </span>
                     @endif
                 </div>
+                @if(($canAccessCourse ?? true))
                 <a href="{{ route('student.quiz', [$course, $quiz]) }}" class="btn-primary">
                     {{ $latestAttempt ? 'Retake' : 'Take Quiz' }}
                 </a>
+                @else
+                <span class="btn-secondary opacity-60 cursor-not-allowed">Locked</span>
+                @endif
             </div>
             @endforeach
         </div>

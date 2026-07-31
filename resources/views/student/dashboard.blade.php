@@ -203,7 +203,22 @@
                 <a href="{{ route('student.course.show', $enrollment->course) }}" class="flex items-center space-x-4 p-3 rounded-xl hover:bg-gray-50 transition group mb-2">
                     <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center text-xl flex-shrink-0">📖</div>
                     <div class="flex-1 min-w-0">
-                        <div class="font-medium text-gray-900 truncate group-hover:text-indigo-600">{{ $enrollment->course->title }}</div>
+                        <div class="flex items-center gap-2">
+                            <div class="font-medium text-gray-900 truncate group-hover:text-indigo-600">{{ $enrollment->course->title }}</div>
+                            @php
+                                $prereqEnrollment = $enrollment->course->prerequisite_course_id
+                                    ? \App\Models\Enrollment::where('user_id', Auth::id())->where('course_id', $enrollment->course->prerequisite_course_id)->first()
+                                    : null;
+                                $prereqCompleted = ! $enrollment->course->prerequisite_course_id || ($prereqEnrollment && ($prereqEnrollment->progress_percent >= 100 || ! is_null($prereqEnrollment->completed_at)));
+                            @endphp
+                            @if($enrollment->progress_percent >= 100 || ! is_null($enrollment->completed_at))
+                                <span class="badge-pill bg-green-100 text-green-700">Completed</span>
+                            @elseif($prereqCompleted)
+                                <span class="badge-pill bg-indigo-100 text-indigo-700">Unlocked</span>
+                            @else
+                                <span class="badge-pill bg-amber-100 text-amber-700">Locked</span>
+                            @endif
+                        </div>
                         <div class="text-xs text-gray-500">{{ $enrollment->course->teacher->name }}</div>
                         <div class="mt-1.5 w-full bg-gray-200 rounded-full h-1.5">
                             <div class="bg-indigo-500 h-1.5 rounded-full" style="width: {{ $enrollment->progress_percent }}%"></div>
