@@ -43,6 +43,16 @@
                 </div>
             </div>
             <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Prerequisite Course</label>
+                <select name="prerequisite_course_id" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="">None</option>
+                    @foreach($courses as $availableCourse)
+                    <option value="{{ $availableCourse->id }}" {{ old('prerequisite_course_id') == $availableCourse->id ? 'selected' : '' }}>{{ $availableCourse->title }}</option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-gray-500 mt-1">Leave empty to allow immediate access.</p>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Estimated Duration (hours)</label>
                 <input type="number" name="duration_hours" value="{{ old('duration_hours', 0) }}" min="0" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>

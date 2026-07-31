@@ -67,6 +67,22 @@ class CourseResource extends Resource
                     ])
                     ->required(),
 
+                Forms\Components\Select::make('prerequisite_course_id')
+                    ->label('Prerequisite Course')
+                    ->placeholder('None')
+                    ->options(function (?Course $record): array {
+                        $query = Course::query()->where('is_published', true)->orderBy('title');
+                        if ($record) {
+                            $query->where('id', '!=', $record->id);
+                        }
+
+                        return ['' => 'None'] + $query->pluck('title', 'id')->toArray();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->nullable()
+                    ->helperText('Leave empty for no prerequisite.'),
+
                 Forms\Components\TextInput::make('price')
                     ->label('Price (Rs.)')
                     ->numeric()
