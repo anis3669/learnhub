@@ -12,7 +12,7 @@
 @section('content')
 <div class="max-w-2xl mx-auto">
     <div class="card p-8">
-        <h2 class="text-xl font-bold text-gray-900 mb-6">📚 Create New Course</h2>
+        <h2 class="text-xl font-bold text-gray-900 mb-6">Create New Course</h2>
         <form action="{{ route('teacher.course.store') }}" method="POST" class="space-y-5">
             @csrf
             <div>
