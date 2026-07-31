@@ -87,7 +87,9 @@ class TeacherController extends Controller
 
     public function createCourse()
     {
-        return view('teacher.course-create');
+        $courses = Course::where('is_published', true)->orderBy('title')->get();
+
+        return view('teacher.course-create', compact('courses'));
     }
 
     public function storeCourse(Request $request)
@@ -98,6 +100,7 @@ class TeacherController extends Controller
             'category' => 'required',
             'level' => 'required',
             'price' => 'nullable|numeric|min:0',
+            'prerequisite_course_id' => ['nullable', 'exists:courses,id'],
         ]);
         $price = $request->category === 'Premium' ? max($request->price ?? 0, 1) : 0;
         $course = Course::create([
@@ -109,6 +112,7 @@ class TeacherController extends Controller
             'duration_hours' => $request->duration_hours ?? 0,
             'price' => $price,
             'is_published' => $request->has('is_published'),
+            'prerequisite_course_id' => $request->filled('prerequisite_course_id') ? $request->prerequisite_course_id : null,
         ]);
 
         return redirect()->route('teacher.course.show', $course)->with('success', 'Course created successfully!');
@@ -132,7 +136,12 @@ class TeacherController extends Controller
             abort(403);
         }
 
-        return view('teacher.course-edit', compact('course'));
+        $courses = Course::where('is_published', true)
+            ->where('id', '!=', $course->id)
+            ->orderBy('title')
+            ->get();
+
+        return view('teacher.course-edit', compact('course', 'courses'));
     }
 
     public function updateCourse(Request $request, Course $course)
@@ -140,7 +149,14 @@ class TeacherController extends Controller
         if ($course->teacher_id !== Auth::id()) {
             abort(403);
         }
-        $request->validate(['title' => 'required|max:255', 'description' => 'required', 'category' => 'required', 'level' => 'required', 'price' => 'nullable|numeric|min:0']);
+        $request->validate([
+            'title' => 'required|max:255',
+            'description' => 'required',
+            'category' => 'required',
+            'level' => 'required',
+            'price' => 'nullable|numeric|min:0',
+            'prerequisite_course_id' => ['nullable', 'exists:courses,id'],
+        ]);
         $price = $request->category === 'Premium' ? max($request->price ?? 0, 1) : 0;
         $course->update([
             'title' => $request->title,
@@ -150,6 +166,7 @@ class TeacherController extends Controller
             'duration_hours' => $request->duration_hours ?? 0,
             'price' => $price,
             'is_published' => $request->has('is_published'),
+            'prerequisite_course_id' => $request->filled('prerequisite_course_id') ? $request->prerequisite_course_id : null,
         ]);
 
         return redirect()->route('teacher.course.show', $course)->with('success', 'Course updated!');

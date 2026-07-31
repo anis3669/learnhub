@@ -72,18 +72,33 @@
                     <span>{{ $course->lessons_count }} lessons</span>
                     <span>👥 {{ $course->enrollments_count }}</span>
                 </div>
-                @if(in_array($course->id, $enrolledIds))
+                @if($course->prerequisiteCourse)
+                <div class="mb-3 text-xs text-gray-500">Prerequisite: <span class="font-medium text-gray-700">{{ $course->prerequisiteCourse->title }}</span></div>
+                @endif
+                @php
+                    $isCompleted = in_array($course->id, $completedCourseIds);
+                    $isEnrolled = in_array($course->id, $enrolledIds);
+                    $isAccessible = $courseAccess[$course->id] ?? true;
+                @endphp
+                @if($isCompleted)
+                    <div class="text-center text-sm font-semibold text-green-600">Completed</div>
+                @elseif($isEnrolled)
                     <a href="{{ route('student.course.show', $course) }}" class="block text-center btn-primary w-full">Continue Learning →</a>
-                @elseif($course->requiresPayment())
-                    <form action="{{ route('student.course.payment.initiate', $course) }}" method="POST">
-                    @csrf
-                        <button class="w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition">Buy Now (Rs. {{ number_format($course->price, 2) }})</button>
-                    </form>
-                @else
-                    <form action="{{ route('student.enroll', $course) }}" method="POST">
+                @elseif($isAccessible)
+                    @if($course->requiresPayment())
+                        <form action="{{ route('student.course.payment.initiate', $course) }}" method="POST">
                         @csrf
-                        <button class="w-full bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition">Enroll Free</button>
-                    </form>
+                            <button class="w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition">Buy Now (Rs. {{ number_format($course->price, 2) }})</button>
+                        </form>
+                    @else
+                        <form action="{{ route('student.enroll', $course) }}" method="POST">
+                            @csrf
+                            <button class="w-full bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition">Enroll Free</button>
+                        </form>
+                    @endif
+                @else
+                    <div class="text-center text-sm font-semibold text-amber-600">Locked 🔒</div>
+                    <p class="mt-1 text-center text-xs text-gray-500">Complete {{ $course->prerequisiteCourse?->title ?? 'the prerequisite course' }} first.</p>
                 @endif
             </div>
         </div>

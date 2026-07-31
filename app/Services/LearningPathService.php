@@ -147,12 +147,51 @@ class LearningPathService
             return true;
         }
 
+        if (! $this->hasCompletedPrerequisite($user, $course)) {
+            return false;
+        }
+
         $learningPath = StudentLearningPath::where('user_id', $user->id)->first();
         if (! $learningPath) {
             return true;
         }
 
         return $learningPath->canAccessLevel($course->level);
+    }
+
+    public function getAccessErrorMessage(User $user, Course $course): string
+    {
+        if ($user->hasRole('admin') || $user->hasRole('teacher')) {
+            return '';
+        }
+
+        if ($course->prerequisite_course_id && ! $this->hasCompletedPrerequisite($user, $course)) {
+            return 'Complete '.$course->prerequisiteCourse?->title.' first.';
+        }
+
+        return 'Complete the prerequisite courses to unlock this level.';
+    }
+
+    private function hasCompletedPrerequisite(User $user, Course $course): bool
+    {
+        if (! $course->prerequisite_course_id) {
+            return true;
+        }
+
+        $prerequisite = $course->prerequisiteCourse()->first();
+        if (! $prerequisite) {
+            return true;
+        }
+
+        $enrollment = Enrollment::where('user_id', $user->id)
+            ->where('course_id', $prerequisite->id)
+            ->first();
+
+        if (! $enrollment) {
+            return false;
+        }
+
+        return $enrollment->progress_percent >= 100 || ! is_null($enrollment->completed_at);
     }
 
     public function getRecommendedCourses(User $user): Collection
