@@ -18,11 +18,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\PermissionRegistrar;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         foreach (['admin', 'teacher', 'student'] as $role) {
@@ -31,22 +33,32 @@ class DatabaseSeeder extends Seeder
 
         $admin = User::updateOrCreate(['email' => 'admin@learnhub.com'], [
             'name' => 'Admin User', 'password' => Hash::make('password'), 'points' => 0, 'bio' => 'Platform Administrator', 'phone' => '9800000000',
+            'name' => 'Admin User', 'password' => Hash::make('password'), 'points' => 0, 'bio' => 'Platform Administrator', 'phone' => '9800000000',
         ]);
         $admin->syncRoles(['admin']);
 
         $teacher1 = User::updateOrCreate(['email' => 'teacher@learnhub.com'], [
-            'name' => 'Karan Thapa', 'password' => Hash::make('password'), 'points' => 500,
+            'name' => 'Dr.Karan Thapa', 'password' => Hash::make('password'), 'points' => 500,
             'bio' => 'Senior Computer Science Professor with 10 years of experience.', 'phone' => '9800000001',
         ]);
         $teacher1->syncRoles(['teacher']);
 
         $teacher2 = User::updateOrCreate(['email' => 'teacher2@learnhub.com'], [
-            'name' => 'Muansu Regmi ', 'password' => Hash::make('password'), 'points' => 350,
+            'name' => 'Prof.Muansu Regmi ', 'password' => Hash::make('password'), 'points' => 350,
             'bio' => 'Web Development expert and full-stack developer.', 'phone' => '9800000002',
         ]);
         $teacher2->syncRoles(['teacher']);
 
         $studentData = [
+            ['name' => 'Alice Rai',      'email' => 'alice@learnhub.com',   'points' => 850, 'phone' => '9800000003'],
+            ['name' => 'Bibek Yadav',    'email' => 'bibek@learnhub.com',   'points' => 720, 'phone' => '9800000004'],
+            ['name' => 'Kushal Bhurtel', 'email' => 'kushal@learnhub.com',  'points' => 650, 'phone' => '9800000005'],
+            ['name' => 'David Warner',   'email' => 'david@learnhub.com',   'points' => 580, 'phone' => '9800000006'],
+            ['name' => 'Asif Sheikh',    'email' => 'asif@learnhub.com',    'points' => 920, 'phone' => '9800000007'],
+            ['name' => 'Arif Sheikh',    'email' => 'arif@learnhub.com',    'points' => 430, 'phone' => '9800000008'],
+            ['name' => 'Kim Jong',       'email' => 'kim@learnhub.com',     'points' => 770, 'phone' => '9800000009'],
+            ['name' => 'Henry Klasein',  'email' => 'henry@learnhub.com',   'points' => 310, 'phone' => '9800000010'],
+            ['name' => 'Student1',       'email' => 'student@learnhub.com', 'points' => 450, 'phone' => '9800000011'],
             ['name' => 'Alice Rai',      'email' => 'alice@learnhub.com',   'points' => 850, 'phone' => '9800000003'],
             ['name' => 'Bibek Yadav',    'email' => 'bibek@learnhub.com',   'points' => 720, 'phone' => '9800000004'],
             ['name' => 'Kushal Bhurtel', 'email' => 'kushal@learnhub.com',  'points' => 650, 'phone' => '9800000005'],
