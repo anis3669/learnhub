@@ -32,6 +32,11 @@ return [
         'secret' => env('KHALTI_SECRET_KEY'),
         'public' => env('KHALTI_PUBLIC_KEY'),
         'sandbox' => env('KHALTI_SANDBOX', true),
+        'base_url' => env('KHALTI_SANDBOX', true)
+            ? 'https://dev.khalti.com/api/v2'
+            : env('KHALTI_PRODUCTION_BASE_URL', 'https://khalti.com/api/v2'),
+        'website_url' => env('KHALTI_WEBSITE_URL', config('app.url')),
+        'min_amount_paisa' => 1000,
     ],
 
     'slack' => [

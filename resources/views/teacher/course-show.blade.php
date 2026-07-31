@@ -46,7 +46,7 @@
         <!-- Lessons -->
         <div class="card p-6">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-semibold text-gray-900">📹 Lessons</h3>
+                <h3 class="font-semibold text-gray-900"> Lessons</h3>
                 <a href="{{ route('teacher.lesson.create', $course) }}" class="text-indigo-600 text-sm hover:underline">+ Add</a>
             </div>
             @forelse($lessons as $lesson)
@@ -70,7 +70,7 @@
         <!-- Quizzes -->
         <div class="card p-6">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-semibold text-gray-900">🧠 Quizzes</h3>
+                <h3 class="font-semibold text-gray-900"> Quizzes</h3>
                 <a href="{{ route('teacher.quiz.create', $course) }}" class="text-indigo-600 text-sm hover:underline">+ Add</a>
             </div>
             @forelse($quizzes as $quiz)
@@ -89,7 +89,7 @@
 
     <!-- Students -->
     <div class="card p-6">
-        <h3 class="font-semibold text-gray-900 mb-4">👥 Enrolled Students</h3>
+        <h3 class="font-semibold text-gray-900 mb-4"> Enrolled Students</h3>
         @forelse($students->take(10) as $enrollment)
         <div class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
             <div class="flex items-center gap-3">
