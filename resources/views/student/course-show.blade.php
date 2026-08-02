@@ -17,7 +17,7 @@
 @foreach($lessons as $lesson)
 <a href="{{ route('student.lesson', [$course, $lesson]) }}" class="sidebar-link text-xs {{ optional($lesson->progress->first())->is_completed ? 'text-green-600' : '' }}">
     @if(optional($lesson->progress->first())->is_completed)
-        ✅
+        
     @else
         <span class="w-4 h-4 border-2 border-gray-300 rounded-full inline-block mr-2 flex-shrink-0"></span>
     @endif
@@ -51,7 +51,7 @@
             </div>
             @if(!($canAccessCourse ?? true))
             <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
-                <div class="font-semibold">🔒 Locked</div>
+                <div class="font-semibold"> Locked</div>
                 <div class="text-sm mt-1">{{ $accessMessage }}</div>
             </div>
             @endif
@@ -71,7 +71,7 @@
 
         <!-- Lessons -->
         <div class="card p-6">
-            <h3 class="font-semibold text-gray-900 mb-4">📹 Course Lessons</h3>
+            <h3 class="font-semibold text-gray-900 mb-4"> Course Lessons</h3>
             <div class="space-y-2">
                 @foreach($lessons as $i => $lesson)
                 @php $completed = optional($lesson->progress->first())->is_completed; @endphp
@@ -105,7 +105,7 @@
 
         @if($quizzes->count())
         <div class="card p-6">
-            <h3 class="font-semibold text-gray-900 mb-4">🧠 Course Quizzes</h3>
+            <h3 class="font-semibold text-gray-900 mb-4"> Course Quizzes</h3>
             @foreach($quizzes as $quiz)
             @php $latestAttempt = $quiz->attempts->first(); @endphp
             <div class="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:border-indigo-200 transition mb-2">
@@ -114,7 +114,7 @@
                     <div class="text-xs text-gray-500 mt-1">⏱ {{ $quiz->time_limit_minutes }}min • Pass: {{ $quiz->passing_score }}%</div>
                     @if($latestAttempt)
                     <span class="badge-pill mt-1 {{ $latestAttempt->passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' }}">
-                        Last: {{ $latestAttempt->score_percent }}% {{ $latestAttempt->passed ? '✅' : '❌' }}
+                        Last: {{ $latestAttempt->score_percent }}% {{ $latestAttempt->passed ? 'passed' : 'failed' }}
                     </span>
                     @endif
                 </div>
@@ -136,7 +136,7 @@
         <!-- Discussion preview -->
         <div class="card p-6">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="font-semibold text-gray-900">💬 Discussion</h3>
+                <h3 class="font-semibold text-gray-900"> Discussion</h3>
                 <a href="{{ route('student.discussion', $course) }}" class="text-indigo-600 text-xs hover:underline">View All</a>
             </div>
             @forelse($posts as $post)

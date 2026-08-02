@@ -68,7 +68,7 @@
                 <h3 class="font-semibold text-gray-900 mb-1 line-clamp-2">{{ $course->title }}</h3>
                 <p class="text-sm text-gray-500 mb-3 line-clamp-2">{{ $course->description }}</p>
                 <div class="flex items-center justify-between text-xs text-gray-500 mb-4">
-                    <span>👨‍🏫 {{ $course->teacher->name }}</span>
+                    <span> {{ $course->teacher->name }}</span>
                     <span>{{ $course->lessons_count }} lessons</span>
                     <span>👥 {{ $course->enrollments_count }}</span>
                 </div>
