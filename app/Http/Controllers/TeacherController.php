@@ -205,7 +205,7 @@ class TeacherController extends Controller
 
     public function editLesson(Course $course, Lesson $lesson)
     {
-        if ($course->teacher_id !== Auth::id()) {
+        if ($course->teacher_id !== Auth::id() || $lesson->course_id !== $course->id) {
             abort(403);
         }
 
@@ -214,7 +214,7 @@ class TeacherController extends Controller
 
     public function updateLesson(Request $request, Course $course, Lesson $lesson)
     {
-        if ($course->teacher_id !== Auth::id()) {
+        if ($course->teacher_id !== Auth::id() || $lesson->course_id !== $course->id) {
             abort(403);
         }
         $request->validate(['title' => 'required|max:255', 'video_url' => 'nullable|url']);
@@ -246,9 +246,17 @@ class TeacherController extends Controller
             abort(403);
         }
         $request->validate(['title' => 'required|max:255', 'time_limit_minutes' => 'required|integer|min:1', 'passing_score' => 'required|integer|min:1|max:100']);
+        $lessonId = null;
+        if ($request->filled('lesson_id')) {
+            $lesson = Lesson::where('id', $request->lesson_id)->where('course_id', $course->id)->first();
+            if (! $lesson) {
+                abort(403);
+            }
+            $lessonId = $lesson->id;
+        }
         $quiz = Quiz::create([
             'course_id' => $course->id,
-            'lesson_id' => $request->lesson_id ?: null,
+            'lesson_id' => $lessonId,
             'title' => $request->title,
             'description' => $request->description,
             'time_limit_minutes' => $request->time_limit_minutes,
@@ -261,7 +269,7 @@ class TeacherController extends Controller
 
     public function editQuiz(Course $course, Quiz $quiz)
     {
-        if ($course->teacher_id !== Auth::id()) {
+        if ($course->teacher_id !== Auth::id() || $quiz->course_id !== $course->id) {
             abort(403);
         }
         $questions = $quiz->questions()->with('options')->get();
@@ -271,7 +279,7 @@ class TeacherController extends Controller
 
     public function addQuestion(Request $request, Course $course, Quiz $quiz)
     {
-        if ($course->teacher_id !== Auth::id()) {
+        if ($course->teacher_id !== Auth::id() || $quiz->course_id !== $course->id) {
             abort(403);
         }
         $request->validate(['question_text' => 'required', 'options' => 'required|array|min:2', 'correct_option' => 'required|integer']);
@@ -288,7 +296,7 @@ class TeacherController extends Controller
 
     public function deleteQuestion(Course $course, Quiz $quiz, Question $question)
     {
-        if ($course->teacher_id !== Auth::id()) {
+        if ($course->teacher_id !== Auth::id() || $quiz->course_id !== $course->id || $question->quiz_id !== $quiz->id) {
             abort(403);
         }
         $question->delete();

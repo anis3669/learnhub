@@ -97,6 +97,10 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
+        if (! $course->is_published) {
+            return redirect()->route('student.courses')->with('error', 'This course is not available for enrollment.');
+        }
+
         if (! $this->learningPathService->canAccessCourse($user, $course)) {
             return redirect()->back()->with('error', $this->learningPathService->getAccessErrorMessage($user, $course));
         }
@@ -106,6 +110,7 @@ class StudentController extends Controller
         }
 
         Enrollment::firstOrCreate(['user_id' => $user->id, 'course_id' => $course->id], ['progress_percent' => 0]);
+        $this->checkAndAwardBadges($user);
 
         return redirect()->route('student.course.show', $course)->with('success', "Enrolled in \"{$course->title}\" successfully!");
     }
@@ -174,18 +179,29 @@ class StudentController extends Controller
             abort(403);
         }
 
+        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
+        if (! $enrollment) {
+            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
+        }
+
         $videoProgress = LessonVideoProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
 
         if (! $videoProgress || $videoProgress->watch_percentage < 80) {
             return redirect()->back()->with('error', 'You must watch at least 80% of the video before marking the lesson as complete.');
         }
 
+        $existingProgress = UserProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
+        $alreadyCompleted = $existingProgress && $existingProgress->is_completed;
+
         UserProgress::updateOrCreate(
             ['user_id' => $user->id, 'lesson_id' => $lesson->id],
-            ['is_completed' => true, 'watch_percent' => 100, 'completed_at' => now()]
+            ['is_completed' => true, 'watch_percent' => 100, 'completed_at' => $existingProgress?->completed_at ?? now()]
         );
-        $user->increment('points', 20);
-        $this->checkAndAwardBadges($user);
+
+        if (! $alreadyCompleted) {
+            $user->increment('points', 20);
+            $this->checkAndAwardBadges($user);
+        }
 
         $totalLessons = $course->lessons()->count();
         $completedLessons = UserProgress::where('user_id', $user->id)
@@ -201,12 +217,13 @@ class StudentController extends Controller
 
         $this->learningPathService->checkAndUnlockNextLevel($user);
 
+        $pointsMsg = $alreadyCompleted ? '' : ' +20 points!';
         $next = $course->lessons()->where('order', '>', $lesson->order)->orderBy('order')->first();
         if ($next) {
-            return redirect()->route('student.lesson', [$course, $next])->with('success', 'Lesson completed! +20 points ?');
+            return redirect()->route('student.lesson', [$course, $next])->with('success', 'Lesson completed!'.$pointsMsg);
         }
 
-        return redirect()->route('student.course.show', $course)->with('success', 'Course progress updated! +20 points ?');
+        return redirect()->route('student.course.show', $course)->with('success', 'Course progress updated!'.$pointsMsg);
     }
 
     public function saveVideoProgress(Request $request, Course $course, Lesson $lesson)
@@ -215,12 +232,16 @@ class StudentController extends Controller
             abort(403);
         }
 
+        $user = Auth::user();
+        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            abort(403);
+        }
+
         $request->validate([
             'watched_seconds' => 'required|integer|min:0',
             'duration_seconds' => 'required|integer|min:1',
             'watch_percentage' => 'required|integer|min:0|max:100',
         ]);
-        $user = Auth::user();
         $duration = (int) $request->duration_seconds;
         $percentage = (int) $request->watch_percentage;
         $watched = (int) $request->watched_seconds;
@@ -259,6 +280,9 @@ class StudentController extends Controller
         }
 
         $user = Auth::user();
+        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            abort(403);
+        }
         $progress = LessonVideoProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
 
         if (! $progress) {
@@ -282,8 +306,12 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
-        if ($quiz->course_id !== $course->id) {
+        if ($quiz->course_id !== $course->id || ! $quiz->is_published) {
             abort(403);
+        }
+
+        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
         }
 
         $questions = $quiz->questions()->with('options')->get();
@@ -299,25 +327,43 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
-        if ($quiz->course_id !== $course->id) {
+        if ($quiz->course_id !== $course->id || ! $quiz->is_published) {
             abort(403);
         }
 
-        $attempt = QuizAttempt::where('id', $request->attempt_id)->where('user_id', $user->id)->firstOrFail();
+        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
+        }
+
+        $attempt = QuizAttempt::where('id', $request->attempt_id)
+            ->where('user_id', $user->id)
+            ->where('quiz_id', $quiz->id)
+            ->firstOrFail();
+
+        if ($attempt->completed_at !== null) {
+            return redirect()->route('student.quiz.result', [$course, $quiz, $attempt]);
+        }
+
         $questions = $quiz->questions()->with('options')->get();
         $score = 0;
         $totalPoints = $questions->sum('points');
         foreach ($questions as $question) {
             $selectedId = $request->input("answers.{$question->id}");
             $isCorrect = false;
+            $validOptionId = null;
             if ($selectedId) {
-                $option = QuestionOption::find($selectedId);
-                $isCorrect = $option && $option->is_correct;
-                if ($isCorrect) {
-                    $score += $question->points;
+                $option = QuestionOption::where('id', $selectedId)
+                    ->where('question_id', $question->id)
+                    ->first();
+                if ($option) {
+                    $validOptionId = $option->id;
+                    $isCorrect = (bool) $option->is_correct;
+                    if ($isCorrect) {
+                        $score += $question->points;
+                    }
                 }
             }
-            AttemptAnswer::create(['attempt_id' => $attempt->id, 'question_id' => $question->id, 'selected_option_id' => $selectedId ?: null, 'is_correct' => $isCorrect]);
+            AttemptAnswer::create(['attempt_id' => $attempt->id, 'question_id' => $question->id, 'selected_option_id' => $validOptionId, 'is_correct' => $isCorrect]);
         }
         $percent = $totalPoints > 0 ? round(($score / $totalPoints) * 100) : 0;
         $passed = $percent >= $quiz->passing_score;
@@ -331,7 +377,7 @@ class StudentController extends Controller
 
     public function quizResult(Course $course, Quiz $quiz, QuizAttempt $attempt)
     {
-        if ($attempt->user_id !== Auth::id()) {
+        if ($attempt->user_id !== Auth::id() || $attempt->quiz_id !== $quiz->id || $quiz->course_id !== $course->id) {
             abort(403);
         }
         $answers = $attempt->answers()->with('question.options', 'selectedOption')->get();
@@ -345,7 +391,8 @@ class StudentController extends Controller
         $sorted = $this->mergeSort($users, 'points');
         $leaderboard = array_values(array_reverse($sorted));
         $currentUser = Auth::user();
-        $userRank = collect($leaderboard)->search(fn ($u) => $u['id'] === $currentUser->id) + 1;
+        $pos = collect($leaderboard)->search(fn ($u) => $u['id'] === $currentUser->id);
+        $userRank = $pos !== false ? $pos + 1 : 0;
 
         return view('student.leaderboard', compact('leaderboard', 'userRank', 'currentUser'));
     }

@@ -117,7 +117,7 @@ class AdminController extends Controller
         $request->validate([
             'name' => 'required|max:255',
             'email' => 'required|email|unique:users,email,'.$user->id,
-            'role' => 'required',
+            'role' => 'required|in:admin,teacher,student',
             'password' => 'nullable|min:8|confirmed',
         ]);
         $user->update([
