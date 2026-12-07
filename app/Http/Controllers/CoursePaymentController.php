@@ -38,6 +38,11 @@ class CoursePaymentController extends Controller
     {
         $user = Auth::user();
 
+        if (! $course->is_published) {
+            return redirect()->route('student.courses')
+                ->with('error', 'This course is not available.');
+        }
+
         if (! $course->requiresPayment()) {
             Enrollment::firstOrCreate(
                 ['user_id' => $user->id, 'course_id' => $course->id],
@@ -188,6 +193,7 @@ class CoursePaymentController extends Controller
                 'course_price_npr' => $course->price,
                 'amount_sent_paisa' => $amount,
             ]);
+
             return redirect()->away($paymentUrl);
         } catch (Exception $e) {
             Log::error('Khalti payment initiation exception', [
@@ -219,8 +225,8 @@ class CoursePaymentController extends Controller
 
         $payment = CoursePayment::where('pidx', $pidx)->first();
 
-        if (! $payment) {
-            Log::warning('Khalti callback referenced an unknown pidx - rejecting forged callback', ['pidx' => $pidx]);
+        if (! $payment || $payment->user_id !== Auth::id()) {
+            Log::warning('Khalti callback referenced an unknown or unauthorized pidx', ['pidx' => $pidx]);
 
             return redirect()->route('student.courses')
                 ->with('error', 'Payment record not found.');
@@ -252,7 +258,7 @@ class CoursePaymentController extends Controller
 
         $payment = CoursePayment::where('pidx', $pidx)->first();
 
-        if (! $payment) {
+        if (! $payment || $payment->user_id !== Auth::id()) {
             return redirect()->route('student.courses')
                 ->with('error', 'Payment record not found.');
         }
@@ -418,89 +424,47 @@ class CoursePaymentController extends Controller
         }
     }
 
-    // protected function finalizePayment(CoursePayment $payment, array $data)
-    // {
-    //     return DB::transaction(function () use ($payment, $data) {
-    //         $payment = $payment->lockForUpdate()->firstOrFail();
-
-    //         if ($payment->status !== 'completed') {
-    //             $payment->update([
-    //                 'status' => 'completed',
-    //                 'transaction_id' => $data['transaction_id'] ?? $payment->transaction_id,
-    //                 'paid_at' => now(),
-    //             ]);
-
-    //             Log::info('Khalti payment completed', [
-    //                 'pidx' => $payment->pidx,
-    //                 'transaction_id' => $payment->transaction_id,
-    //                 'course_id' => $payment->course_id,
-    //                 'user_id' => $payment->user_id,
-    //             ]);
-    //         }
-
-    //         $enrollment = Enrollment::firstOrCreate(
-    //             ['user_id' => $payment->user_id, 'course_id' => $payment->course_id],
-    //             ['progress_percent' => 0]
-    //         );
-
-    //         Log::info('Enrollment created via verified payment', [
-    //             'enrollment_id' => $enrollment->id,
-    //             'course_id' => $payment->course_id,
-    //             'user_id' => $payment->user_id,
-    //         ]);
-
-    //         return redirect()->route('student.course.show', $payment->course_id)
-    //             ->with('success', 'Payment successful! You are now enrolled in the course.');
-    //     });
-    // }
     protected function finalizePayment(CoursePayment $payment, array $data)
-{
-    Log::info('FINALIZE PAYMENT START', [
-        'payment_id' => $payment->id,
-    ]);
+    {
+        return DB::transaction(function () use ($payment, $data) {
+            $payment = CoursePayment::lockForUpdate()->findOrFail($payment->id);
 
-    return DB::transaction(function () use ($payment, $data) {
+            if ($payment->status !== 'completed') {
+                $payment->update([
+                    'status' => 'completed',
+                    'transaction_id' => $data['transaction_id'] ?? $payment->transaction_id,
+                    'paid_at' => now(),
+                ]);
 
-        Log::info('Inside Transaction');
+                Log::info('Khalti payment completed', [
+                    'pidx' => $payment->pidx,
+                    'transaction_id' => $payment->transaction_id,
+                    'course_id' => $payment->course_id,
+                    'user_id' => $payment->user_id,
+                ]);
+            }
 
-        $payment = CoursePayment::lockForUpdate()->findOrFail($payment->id);
+            $enrollment = Enrollment::firstOrCreate(
+                [
+                    'user_id' => $payment->user_id,
+                    'course_id' => $payment->course_id,
+                ],
+                [
+                    'progress_percent' => 0,
+                ]
+            );
 
-        Log::info('Payment Found', [
-            'status' => $payment->status
-        ]);
-
-        if ($payment->status !== 'completed') {
-
-            $payment->update([
-                'status' => 'completed',
-                'transaction_id' => $data['transaction_id'] ?? null,
-                'paid_at' => now(),
+            Log::info('Enrollment created via verified payment', [
+                'enrollment_id' => $enrollment->id,
+                'course_id' => $payment->course_id,
+                'user_id' => $payment->user_id,
             ]);
 
-            Log::info('Payment Updated');
-        }
-
-        Log::info('Creating Enrollment');
-
-        $enrollment = Enrollment::firstOrCreate(
-            [
-                'user_id' => $payment->user_id,
-                'course_id' => $payment->course_id,
-            ],
-            [
-                'progress_percent' => 0
-            ]
-        );
-
-        Log::info('Enrollment Created', [
-            'id' => $enrollment->id,
-        ]);
-
-        return redirect()
-            ->route('student.course.show', $payment->course_id)
-            ->with('success', 'Payment successful!');
-    });
-}
+            return redirect()
+                ->route('student.course.show', $payment->course_id)
+                ->with('success', 'Payment successful! You are now enrolled in the course.');
+        });
+    }
 
     private function toPaisa(float|int $npr): int
     {

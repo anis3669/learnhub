@@ -10,14 +10,14 @@ class Leaderboard extends Component
     public function getLeaderboardProperty()
     {
         $students = User::role('student')
-            ->select('id', 'name')
+            ->select('id', 'name', 'points')
             ->get();
 
         $data = $students->map(function ($student) {
             return [
                 'id' => $student->id,
                 'name' => $student->name,
-                'score' => rand(600, 1000),   // temporary score for testing
+                'score' => (int) ($student->points ?? 0),
             ];
         })->sortByDesc('score')->values()->toArray();
 
