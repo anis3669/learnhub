@@ -5,7 +5,13 @@ use App\Models\User;
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
 
-    $response->assertStatus(200);
+    $response->assertOk()
+        ->assertSee('Welcome back')
+        ->assertDontSee('Learnhub Welcome Back!')
+        ->assertDontSee('pattern=', false)
+        ->assertSee('for="password"', false);
+
+    $this->assertSame(1, substr_count($response->getContent(), '<form'));
 });
 
 test('users can authenticate using the login screen', function () {

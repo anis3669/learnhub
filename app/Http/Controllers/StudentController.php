@@ -140,7 +140,8 @@ class StudentController extends Controller
         if (! $enrollment) {
             return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
         }
-        $lessons = $course->lessons()->with(['progress' => fn ($q) => $q->where('user_id', $user->id)])->get();
+        $lessons = $course->lessons()->where('is_published', true)
+            ->with(['progress' => fn ($q) => $q->where('user_id', $user->id)])->get();
         $quizzes = $course->quizzes()->where('is_published', true)->with(['attempts' => fn ($q) => $q->where('user_id', $user->id)])->get();
         $posts = DiscussionPost::with('user', 'replies')->where('course_id', $course->id)->latest()->take(5)->get();
         $completedCount = $lessons->filter(fn ($l) => $l->progress->isNotEmpty() && $l->progress->first()->is_completed)->count();
@@ -154,16 +155,17 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
-        if ($lesson->course_id !== $course->id) {
+        if ($lesson->course_id !== $course->id || ! $lesson->is_published) {
             abort(403);
         }
 
-        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
-        if (! $enrollment) {
+        if (! $this->hasCourseContentAccess($user, $course)) {
             return redirect()->route('student.courses');
         }
-        $prev = $course->lessons()->where('order', '<', $lesson->order)->orderByDesc('order')->first();
-        $next = $course->lessons()->where('order', '>', $lesson->order)->orderBy('order')->first();
+        $prev = $course->lessons()->where('is_published', true)
+            ->where('order', '<', $lesson->order)->orderByDesc('order')->first();
+        $next = $course->lessons()->where('is_published', true)
+            ->where('order', '>', $lesson->order)->orderBy('order')->first();
         $userProgress = UserProgress::firstOrCreate(['user_id' => $user->id, 'lesson_id' => $lesson->id], ['watch_percent' => 0]);
         $videoProgress = LessonVideoProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
         $quiz = $lesson->quiz()->where('is_published', true)->first();
@@ -175,13 +177,12 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
-        if ($lesson->course_id !== $course->id) {
+        if ($lesson->course_id !== $course->id || ! $lesson->is_published) {
             abort(403);
         }
 
-        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
-        if (! $enrollment) {
-            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
+        if (! $this->hasCourseContentAccess($user, $course)) {
+            return redirect()->route('student.courses')->with('error', 'You do not have access to this course.');
         }
 
         $videoProgress = LessonVideoProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
@@ -218,7 +219,8 @@ class StudentController extends Controller
         $this->learningPathService->checkAndUnlockNextLevel($user);
 
         $pointsMsg = $alreadyCompleted ? '' : ' +20 points!';
-        $next = $course->lessons()->where('order', '>', $lesson->order)->orderBy('order')->first();
+        $next = $course->lessons()->where('is_published', true)
+            ->where('order', '>', $lesson->order)->orderBy('order')->first();
         if ($next) {
             return redirect()->route('student.lesson', [$course, $next])->with('success', 'Lesson completed!'.$pointsMsg);
         }
@@ -228,12 +230,12 @@ class StudentController extends Controller
 
     public function saveVideoProgress(Request $request, Course $course, Lesson $lesson)
     {
-        if ($lesson->course_id !== $course->id) {
+        if ($lesson->course_id !== $course->id || ! $lesson->is_published) {
             abort(403);
         }
 
         $user = Auth::user();
-        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+        if (! $this->hasCourseContentAccess($user, $course)) {
             abort(403);
         }
 
@@ -275,12 +277,12 @@ class StudentController extends Controller
 
     public function getVideoProgress(Course $course, Lesson $lesson)
     {
-        if ($lesson->course_id !== $course->id) {
+        if ($lesson->course_id !== $course->id || ! $lesson->is_published) {
             abort(403);
         }
 
         $user = Auth::user();
-        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+        if (! $this->hasCourseContentAccess($user, $course)) {
             abort(403);
         }
         $progress = LessonVideoProgress::where('user_id', $user->id)->where('lesson_id', $lesson->id)->first();
@@ -310,8 +312,8 @@ class StudentController extends Controller
             abort(403);
         }
 
-        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
-            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
+        if (! $this->hasCourseContentAccess($user, $course)) {
+            return redirect()->route('student.courses')->with('error', 'You do not have access to this course.');
         }
 
         $questions = $quiz->questions()->with('options')->get();
@@ -331,8 +333,8 @@ class StudentController extends Controller
             abort(403);
         }
 
-        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
-            return redirect()->route('student.courses')->with('error', 'Please enroll in the course first.');
+        if (! $this->hasCourseContentAccess($user, $course)) {
+            return redirect()->route('student.courses')->with('error', 'You do not have access to this course.');
         }
 
         $attempt = QuizAttempt::where('id', $request->attempt_id)
@@ -377,7 +379,11 @@ class StudentController extends Controller
 
     public function quizResult(Course $course, Quiz $quiz, QuizAttempt $attempt)
     {
-        if ($attempt->user_id !== Auth::id() || $attempt->quiz_id !== $quiz->id || $quiz->course_id !== $course->id) {
+        if ($attempt->user_id !== Auth::id() || $attempt->quiz_id !== $quiz->id
+            || $quiz->course_id !== $course->id || ! $quiz->is_published) {
+            abort(403);
+        }
+        if (! $this->hasCourseContentAccess(Auth::user(), $course)) {
             abort(403);
         }
         $answers = $attempt->answers()->with('question.options', 'selectedOption')->get();
@@ -400,8 +406,7 @@ class StudentController extends Controller
     public function discussion(Course $course)
     {
         $user = Auth::user();
-        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
-        if (! $enrollment) {
+        if (! $this->hasCourseContentAccess($user, $course)) {
             return redirect()->route('student.courses');
         }
         $posts = DiscussionPost::with('user', 'replies.user')->where('course_id', $course->id)->orderByDesc('is_pinned')->latest()->get();
@@ -412,9 +417,8 @@ class StudentController extends Controller
     public function postDiscussion(Request $request, Course $course)
     {
         $user = Auth::user();
-        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->first();
-        if (! $enrollment) {
-            return redirect()->route('student.courses')->with('error', 'You must be enrolled to post discussions.');
+        if (! $this->hasCourseContentAccess($user, $course)) {
+            return redirect()->route('student.courses')->with('error', 'You do not have access to this course.');
         }
 
         $request->validate(['title' => 'required|max:255', 'body' => 'required']);
@@ -428,9 +432,8 @@ class StudentController extends Controller
     {
         $user = Auth::user();
 
-        $enrollment = Enrollment::where('user_id', $user->id)->where('course_id', $post->course_id)->first();
-        if (! $enrollment) {
-            return redirect()->back()->with('error', 'You must be enrolled in this course to reply.');
+        if (! $this->hasCourseContentAccess($user, $post->course)) {
+            return redirect()->route('student.courses')->with('error', 'You do not have access to this course.');
         }
 
         $request->validate(['body' => 'required']);
@@ -448,6 +451,23 @@ class StudentController extends Controller
         $earnedIds = $earnedBadges->pluck('id');
 
         return view('student.badges', compact('user', 'earnedBadges', 'allBadges', 'earnedIds'));
+    }
+
+    private function hasCourseContentAccess(User $user, Course $course): bool
+    {
+        if (! $course->is_published || ! $this->learningPathService->canAccessCourse($user, $course)) {
+            return false;
+        }
+
+        if (! Enrollment::where('user_id', $user->id)->where('course_id', $course->id)->exists()) {
+            return false;
+        }
+
+        return ! $course->requiresPayment()
+            || CoursePayment::where('user_id', $user->id)
+                ->where('course_id', $course->id)
+                ->where('status', 'completed')
+                ->exists();
     }
 
     private function mergeSort(array $arr, string $key): array

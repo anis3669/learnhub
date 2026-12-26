@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use App\Models\CoursePayment;
 use App\Models\Enrollment;
+use App\Services\LearningPathService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +28,7 @@ class CoursePaymentController extends Controller
         'khalti.com',
     ];
 
-    public function __construct()
+    public function __construct(private LearningPathService $learningPathService)
     {
         $this->khaltiSecretKey = (string) config('services.khalti.secret');
         $this->khaltiBaseUrl = rtrim((string) config('services.khalti.base_url'), '/');
@@ -41,6 +42,11 @@ class CoursePaymentController extends Controller
         if (! $course->is_published) {
             return redirect()->route('student.courses')
                 ->with('error', 'This course is not available.');
+        }
+
+        if (! $this->learningPathService->canAccessCourse($user, $course)) {
+            return redirect()->route('student.courses')
+                ->with('error', $this->learningPathService->getAccessErrorMessage($user, $course));
         }
 
         if (! $course->requiresPayment()) {

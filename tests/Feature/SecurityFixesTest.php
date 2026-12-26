@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Course;
+use App\Models\CoursePayment;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\LessonVideoProgress;
@@ -131,4 +132,97 @@ it('blocks student enrollment in unpublished courses', function () {
         ->assertRedirect(route('student.courses'));
 
     expect(Enrollment::where('user_id', $student->id)->where('course_id', $course->id)->exists())->toBeFalse();
+});
+
+it('blocks paid course content after its payment is refunded', function () {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $course = Course::factory()->create([
+        'teacher_id' => $teacher->id,
+        'category' => 'Premium',
+        'price' => 100,
+        'is_published' => true,
+    ]);
+    $lesson = Lesson::create([
+        'course_id' => $course->id,
+        'title' => 'Paid lesson',
+        'order' => 1,
+        'is_published' => true,
+    ]);
+    $quiz = Quiz::create([
+        'course_id' => $course->id,
+        'title' => 'Paid quiz',
+        'time_limit_minutes' => 10,
+        'passing_score' => 50,
+        'is_published' => true,
+    ]);
+
+    Enrollment::create(['user_id' => $student->id, 'course_id' => $course->id, 'progress_percent' => 0]);
+    CoursePayment::create([
+        'user_id' => $student->id,
+        'course_id' => $course->id,
+        'amount' => 100,
+        'payment_gateway' => 'khalti',
+        'purchase_order_id' => 'refunded_order',
+        'pidx' => 'REFUNDED_PIDX',
+        'status' => 'refunded',
+    ]);
+
+    $this->actingAs($student)
+        ->get(route('student.lesson', [$course, $lesson]))
+        ->assertRedirect(route('student.courses'));
+
+    $this->actingAs($student)
+        ->get(route('student.quiz', [$course, $quiz]))
+        ->assertRedirect(route('student.courses'));
+});
+
+it('blocks direct access to unpublished lessons', function () {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $course = Course::factory()->create(['teacher_id' => $teacher->id, 'is_published' => true]);
+    $lesson = Lesson::create([
+        'course_id' => $course->id,
+        'title' => 'Draft lesson',
+        'order' => 1,
+        'is_published' => false,
+    ]);
+    Enrollment::create(['user_id' => $student->id, 'course_id' => $course->id, 'progress_percent' => 0]);
+
+    $this->actingAs($student)
+        ->get(route('student.lesson', [$course, $lesson]))
+        ->assertForbidden();
+});
+
+it('does not allow payment initiation to bypass a course prerequisite', function () {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $prerequisite = Course::factory()->create([
+        'teacher_id' => $teacher->id,
+        'is_published' => true,
+    ]);
+    $course = Course::factory()->create([
+        'teacher_id' => $teacher->id,
+        'is_published' => true,
+        'prerequisite_course_id' => $prerequisite->id,
+    ]);
+
+    $this->actingAs($student)
+        ->post(route('student.course.payment.initiate', $course))
+        ->assertRedirect(route('student.courses'));
+
+    expect(Enrollment::where('user_id', $student->id)->where('course_id', $course->id)->exists())->toBeFalse();
+    expect(CoursePayment::where('user_id', $student->id)->where('course_id', $course->id)->exists())->toBeFalse();
 });
