@@ -4,8 +4,8 @@ COPY . .
 RUN npm ci && npm run build
 
 FROM php:8.4-apache
-RUN apt-get update && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev ca-certificates \
-    && docker-php-ext-install pdo_mysql bcmath intl zip opcache \
+RUN apt-get update && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev libsqlite3-dev \
+    && docker-php-ext-install pdo_mysql pdo_sqlite bcmath intl zip opcache \
     && a2enmod rewrite && rm -rf /var/lib/apt/lists/*
 RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
     && sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
